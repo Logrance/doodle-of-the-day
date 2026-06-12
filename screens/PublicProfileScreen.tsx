@@ -308,7 +308,7 @@ const PublicProfileScreen: React.FC = () => {
   const favAvatarSize = 64;
 
   return (
-    <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
+    <SafeAreaView style={styles.container} edges={['left', 'right']}>
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         {!isSelf && (
           <View style={styles.topActionsRow}>

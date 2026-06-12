@@ -276,7 +276,7 @@ useEffect(() => {
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
       <View style={styles.themeContainer}>
         <Text style={styles.themeLabel}>Today's theme</Text>
         <Text style={styles.themeHeading}>{word || "Loading..."}</Text>
