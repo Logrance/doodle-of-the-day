@@ -224,6 +224,12 @@ export default function CanvasScreen() {
     <>
       <GestureHandlerRootView>
         <SafeAreaView style={{ flex: 1 }} edges={['top', 'left', 'right']}>
+          <FeatureTip
+            tipId="canvas-orientation"
+            style={styles.orientationTip}
+            title="Try landscape mode"
+            text="Rotate your device — the canvas adapts to portrait or landscape."
+          />
           {renderCanvas()}
 
           {presence.doodlersToday > 0 && (
@@ -532,6 +538,11 @@ const styles = StyleSheet.create({
   },
   eraserTip: {
     marginHorizontal: 16,
+    marginBottom: 4,
+  },
+  orientationTip: {
+    marginHorizontal: 16,
+    marginTop: 8,
     marginBottom: 4,
   },
   paletteRow: {
