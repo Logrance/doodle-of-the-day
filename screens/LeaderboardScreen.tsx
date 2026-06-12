@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { View, Text, FlatList, StyleSheet, Dimensions, TouchableOpacity } from "react-native";
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import CowLoader from '../components/CowLoader';
 import { useNavigation } from "@react-navigation/native";
 import { auth, getCallableFunction } from "../firebaseConfig";
@@ -13,6 +14,22 @@ interface User {
   winCount: number;
   currentStreak: number;
 }
+
+const LEADERBOARD_SCHEMA_VERSION = 1;
+const leaderboardCacheKey = (viewerUid: string, range: string) =>
+  `leaderboard:v${LEADERBOARD_SCHEMA_VERSION}:${viewerUid}:${range}`;
+
+const isUser = (v: unknown): v is User =>
+  !!v && typeof v === 'object' &&
+  typeof (v as User).id === 'string' &&
+  typeof (v as User).username === 'string' &&
+  typeof (v as User).winCount === 'number' &&
+  typeof (v as User).currentStreak === 'number';
+
+const isLeaderboardResponse = (v: unknown): v is GetLeaderboardResponse =>
+  !!v && typeof v === 'object' &&
+  Array.isArray((v as GetLeaderboardResponse).leaderboard) &&
+  (v as GetLeaderboardResponse).leaderboard.every(isUser);
 
 const tierMark = (streak: number): string | null => {
   if (hasUnlock(streak, 'master')) return '👑';
@@ -52,7 +69,6 @@ const LeaderboardScreen = () => {
     navigation.navigate('PublicProfileScreen', { userId: id });
 
   const fetchLeaderboard = async (selected: Range) => {
-    setLoading(true);
     try {
       const getLeaderboard = getCallableFunction("getLeaderboardByRange");
       const response = await getLeaderboard({ range: selected });
@@ -61,15 +77,41 @@ const LeaderboardScreen = () => {
       setUsers(data.leaderboard);
       setCurrentUserRank(data.currentUserRank);
       setCurrentUserData(data.currentUserData);
-      setCurrentUserId(auth.currentUser?.uid || null);
+      const uid = auth.currentUser?.uid || null;
+      setCurrentUserId(uid);
+      if (uid) {
+        AsyncStorage.setItem(leaderboardCacheKey(uid, selected), JSON.stringify(data)).catch(() => {});
+      }
     } catch (error) {
-    } finally {
-      setLoading(false);
     }
   };
 
   useEffect(() => {
-    fetchLeaderboard(range);
+    let cancelled = false;
+    setLoading(true);
+    (async () => {
+      const uid = auth.currentUser?.uid;
+      if (uid) {
+        try {
+          const cached = await AsyncStorage.getItem(leaderboardCacheKey(uid, range));
+          if (cached && !cancelled) {
+            const parsed = JSON.parse(cached);
+            if (isLeaderboardResponse(parsed)) {
+              setUsers(parsed.leaderboard);
+              setCurrentUserRank(parsed.currentUserRank);
+              setCurrentUserData(parsed.currentUserData);
+              setCurrentUserId(uid);
+              setLoading(false);
+            }
+          }
+        } catch {}
+      }
+      if (!cancelled) {
+        await fetchLeaderboard(range);
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => { cancelled = true; };
   }, [range]);
 
   const { height: screenHeight } = Dimensions.get('window');

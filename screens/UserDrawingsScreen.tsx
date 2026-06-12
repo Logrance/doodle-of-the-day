@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { View, Text, FlatList, Image, StyleSheet, Modal, TouchableWithoutFeedback, Dimensions, Alert } from "react-native";
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import CowLoader from '../components/CowLoader';
 import { auth, db, getCallableFunction } from "../firebaseConfig";
 import { TouchableOpacity, GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -20,6 +21,23 @@ interface Drawing {
 }
 
 const MAX_FEATURED = 8;
+
+const USER_DRAWINGS_SCHEMA_VERSION = 1;
+const userDrawingsCacheKey = (uid: string) =>
+  `userDrawings:v${USER_DRAWINGS_SCHEMA_VERSION}:${uid}`;
+const featuredIdsCacheKey = (uid: string) =>
+  `featuredIds:v${USER_DRAWINGS_SCHEMA_VERSION}:${uid}`;
+
+const isDrawing = (v: unknown): v is Drawing =>
+  !!v && typeof v === 'object' &&
+  typeof (v as Drawing).id === 'string' &&
+  typeof (v as Drawing).theme === 'string';
+
+const isDrawingArray = (v: unknown): v is Drawing[] =>
+  Array.isArray(v) && v.every(isDrawing);
+
+const isStringArray = (v: unknown): v is string[] =>
+  Array.isArray(v) && v.every((x) => typeof x === 'string');
 
 const UserDrawingsScreen = () => {
     const [drawings, setDrawings] = useState<Drawing[]>([]);
@@ -46,13 +64,9 @@ const UserDrawingsScreen = () => {
 
 
   const fetchData = async () => {
-    setLoading(true)
     try {
       const user = auth.currentUser;
-      if (!user) {
-        setLoading(false);
-        return;
-      }
+      if (!user) return;
 
       const first = query(
         collection(db, "drawings"),
@@ -65,7 +79,7 @@ const UserDrawingsScreen = () => {
 
       if (querySnapshot.empty) {
         setDrawings([]);
-        setLoading(false);
+        AsyncStorage.setItem(userDrawingsCacheKey(user.uid), JSON.stringify([])).catch(() => {});
         return;
       }
 
@@ -75,8 +89,8 @@ const UserDrawingsScreen = () => {
 
       const drawingsArray: Drawing[] = querySnapshot.docs.map((doc) => {
         const data = doc.data();
-        const date = data.date instanceof Timestamp ? data.date.toDate() : ""; 
-  
+        const date = data.date instanceof Timestamp ? data.date.toDate() : "";
+
         return {
           id: doc.id,
           image: data.image,
@@ -87,9 +101,8 @@ const UserDrawingsScreen = () => {
       });
 
       setDrawings(drawingsArray);
-      } catch (error) {
-    } finally {
-      setLoading(false);
+      AsyncStorage.setItem(userDrawingsCacheKey(user.uid), JSON.stringify(drawingsArray)).catch(() => {});
+    } catch (error) {
     }
   };
 
@@ -131,21 +144,54 @@ const UserDrawingsScreen = () => {
 
 
 useEffect(() => {
-  fetchData();
+  let cancelled = false;
+  (async () => {
+    const uid = auth.currentUser?.uid;
+    if (uid) {
+      try {
+        const cached = await AsyncStorage.getItem(userDrawingsCacheKey(uid));
+        if (cached && !cancelled) {
+          const parsed = JSON.parse(cached);
+          if (isDrawingArray(parsed)) {
+            setDrawings(parsed);
+            setLoading(false);
+          }
+        }
+      } catch {}
+    }
+    if (!cancelled) {
+      await fetchData();
+      if (!cancelled) setLoading(false);
+    }
+  })();
+  return () => { cancelled = true; };
 }, []);
 
   // Load which drawings the user has featured on their public profile.
   useEffect(() => {
+    let cancelled = false;
     const loadFeatured = async () => {
       const user = auth.currentUser;
       if (!user) return;
       try {
+        const cached = await AsyncStorage.getItem(featuredIdsCacheKey(user.uid));
+        if (cached && !cancelled) {
+          const parsed = JSON.parse(cached);
+          if (isStringArray(parsed)) setFeaturedIds(parsed);
+        }
+      } catch {}
+      try {
         const snap = await getDoc(doc(db, 'users', user.uid));
         const ids = snap.exists() ? snap.data().galleryDrawingIds : [];
-        setFeaturedIds(Array.isArray(ids) ? ids : []);
+        const fresh = Array.isArray(ids) ? ids : [];
+        if (!cancelled) {
+          setFeaturedIds(fresh);
+          AsyncStorage.setItem(featuredIdsCacheKey(user.uid), JSON.stringify(fresh)).catch(() => {});
+        }
       } catch {}
     };
     loadFeatured();
+    return () => { cancelled = true; };
   }, []);
 
   const toggleFeature = async (id: string) => {
@@ -159,11 +205,14 @@ useEffect(() => {
       ? featuredIds.filter((x) => x !== id)
       : [...featuredIds, id];
     setFeaturedIds(next); // optimistic
+    const uid = auth.currentUser?.uid;
+    if (uid) AsyncStorage.setItem(featuredIdsCacheKey(uid), JSON.stringify(next)).catch(() => {});
     try {
       const setGalleryDrawings = getCallableFunction('setGalleryDrawings');
       await setGalleryDrawings({ drawingIds: next });
     } catch (e: any) {
       setFeaturedIds(prev); // revert on failure
+      if (uid) AsyncStorage.setItem(featuredIdsCacheKey(uid), JSON.stringify(prev)).catch(() => {});
       Alert.alert("Couldn't update gallery", e?.message || 'Please try again.');
     }
   };

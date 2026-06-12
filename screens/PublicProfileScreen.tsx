@@ -1,10 +1,11 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   View, Text, StyleSheet, Image, ScrollView, TouchableOpacity, Alert,
   Dimensions, Modal, TouchableWithoutFeedback, Linking,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRoute, useNavigation, RouteProp } from '@react-navigation/native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import CowLoader from '../components/CowLoader';
 import Badge from '../components/Badge';
@@ -45,6 +46,16 @@ type PublicProfile = {
 const displayLink = (url: string) =>
   url.replace(/^https?:\/\//i, '').replace(/\/$/, '');
 
+const PUBLIC_PROFILE_SCHEMA_VERSION = 1;
+// Key includes the viewer so viewerHasFavorited and self vs other state
+// don't leak across account switches on the same device.
+const publicProfileCacheKey = (viewerUid: string, targetUid: string) =>
+  `publicProfile:v${PUBLIC_PROFILE_SCHEMA_VERSION}:${viewerUid}:${targetUid}`;
+
+const isPublicProfile = (v: unknown): v is PublicProfile =>
+  !!v && typeof v === 'object' &&
+  typeof (v as PublicProfile).available === 'boolean';
+
 type PublicProfileRoute = RouteProp<
   { PublicProfileScreen: { userId: string } },
   'PublicProfileScreen'
@@ -64,6 +75,8 @@ const PublicProfileScreen: React.FC = () => {
   const screenWidth = Dimensions.get('window').width;
   const thumbSize = (Math.min(screenWidth, 600) - 32 - 16) / 3;
 
+  const hydratedRef = useRef(false);
+
   const fetchProfile = async () => {
     const getPublicProfile = getCallableFunction('getPublicProfile') as (
       d: { userId: string }
@@ -74,18 +87,48 @@ const PublicProfileScreen: React.FC = () => {
 
   useEffect(() => {
     let active = true;
+    hydratedRef.current = false;
     (async () => {
+      const viewerUid = auth.currentUser?.uid;
+      if (viewerUid) {
+        try {
+          const cached = await AsyncStorage.getItem(publicProfileCacheKey(viewerUid, userId));
+          if (cached && active) {
+            const parsed = JSON.parse(cached);
+            if (isPublicProfile(parsed)) {
+              setProfile(parsed);
+              setLoading(false);
+            }
+          }
+        } catch {}
+      }
       try {
         const data = await fetchProfile();
         if (active) setProfile(data);
       } catch {
-        if (active) setProfile({ available: false });
+        if (active) setProfile((p) => p ?? { available: false });
       } finally {
-        if (active) setLoading(false);
+        if (active) {
+          setLoading(false);
+          hydratedRef.current = true;
+        }
       }
     })();
     return () => { active = false; };
   }, [userId]);
+
+  // Persist whatever's currently on screen (refresh result or optimistic
+  // edit) so the next mount can hydrate instantly. Skipped during the
+  // initial hydrate phase to avoid round-trip writes of unchanged data.
+  useEffect(() => {
+    if (!hydratedRef.current || !profile) return;
+    const viewerUid = auth.currentUser?.uid;
+    if (!viewerUid) return;
+    AsyncStorage.setItem(
+      publicProfileCacheKey(viewerUid, userId),
+      JSON.stringify(profile),
+    ).catch(() => {});
+  }, [profile, userId]);
 
   useEffect(() => {
     if (profile?.username) navigation.setOptions({ title: profile.username });

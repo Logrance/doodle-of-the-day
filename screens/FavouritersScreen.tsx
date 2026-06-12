@@ -7,10 +7,11 @@ import {
   Swipeable,
 } from 'react-native-gesture-handler';
 import { useNavigation } from '@react-navigation/native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import CowLoader from '../components/CowLoader';
 import FeatureTip from '../components/FeatureTip';
-import { getCallableFunction } from '../firebaseConfig';
+import { auth, getCallableFunction } from '../firebaseConfig';
 import { colors } from '../theme/colors';
 
 type Favouriter = {
@@ -18,6 +19,26 @@ type Favouriter = {
   username: string | null;
   avatarUrl: string | null;
   createdAt: number;
+};
+
+const FAVOURITERS_SCHEMA_VERSION = 1;
+const favouritersCacheKey = (uid: string) =>
+  `favouriters:v${FAVOURITERS_SCHEMA_VERSION}:${uid}`;
+
+const isFavouriter = (v: unknown): v is Favouriter =>
+  !!v && typeof v === 'object' &&
+  typeof (v as Favouriter).id === 'string' &&
+  (typeof (v as Favouriter).username === 'string' || (v as Favouriter).username === null) &&
+  (typeof (v as Favouriter).avatarUrl === 'string' || (v as Favouriter).avatarUrl === null) &&
+  typeof (v as Favouriter).createdAt === 'number';
+
+const isFavouritersArray = (v: unknown): v is Favouriter[] =>
+  Array.isArray(v) && v.every(isFavouriter);
+
+const writeFavouritersCache = (list: Favouriter[]) => {
+  const uid = auth.currentUser?.uid;
+  if (!uid) return;
+  AsyncStorage.setItem(favouritersCacheKey(uid), JSON.stringify(list)).catch(() => {});
 };
 
 function formatRelative(ms: number): string {
@@ -42,25 +63,46 @@ const FavouritersScreen: React.FC = () => {
   // can close the row after the user confirms the delete dialog.
   const openRowRef = useRef<Swipeable | null>(null);
 
-  const load = useCallback(async () => {
+  const refresh = useCallback(async () => {
     try {
       const getFavouriters = getCallableFunction('getFavouriters');
       const res = await getFavouriters({}) as { data: { favouriters: Favouriter[] } };
-      setFavouriters(res.data.favouriters || []);
+      const fresh = res.data.favouriters || [];
+      setFavouriters(fresh);
+      writeFavouritersCache(fresh);
     } catch {
-      setFavouriters([]);
-    } finally {
-      setLoading(false);
+      // Keep whatever's currently on screen on failure (cache or last good).
     }
   }, []);
 
-  // Mark read on mount — the unread badge clears once stats refresh next.
+  // Hydrate from cache instantly, then revalidate in the background.
   useEffect(() => {
-    setLoading(true);
-    load();
+    let cancelled = false;
+    (async () => {
+      const uid = auth.currentUser?.uid;
+      if (!uid) {
+        setLoading(false);
+        return;
+      }
+      try {
+        const cached = await AsyncStorage.getItem(favouritersCacheKey(uid));
+        if (cached && !cancelled) {
+          const parsed = JSON.parse(cached);
+          if (isFavouritersArray(parsed)) {
+            setFavouriters(parsed);
+            setLoading(false);
+          }
+        }
+      } catch {}
+      if (!cancelled) {
+        await refresh();
+        if (!cancelled) setLoading(false);
+      }
+    })();
     const markFavouritersRead = getCallableFunction('markFavouritersRead');
     markFavouritersRead({}).catch(() => {});
-  }, [load]);
+    return () => { cancelled = true; };
+  }, [refresh]);
 
   const handleDelete = (item: Favouriter, swipeRef: Swipeable | null) => {
     Alert.alert(
@@ -77,14 +119,22 @@ const FavouritersScreen: React.FC = () => {
           style: 'destructive',
           onPress: async () => {
             // Optimistic remove — drop the row immediately, revert on error.
-            setFavouriters((prev) => prev.filter((f) => f.id !== item.id));
+            setFavouriters((prev) => {
+              const next = prev.filter((f) => f.id !== item.id);
+              writeFavouritersCache(next);
+              return next;
+            });
             try {
               const deleteFavouriter = getCallableFunction('deleteFavouriter');
               await deleteFavouriter({ favouriterId: item.id });
             } catch (e: any) {
-              setFavouriters((prev) =>
-                prev.some((f) => f.id === item.id) ? prev : [item, ...prev].sort((a, b) => b.createdAt - a.createdAt),
-              );
+              setFavouriters((prev) => {
+                const next = prev.some((f) => f.id === item.id)
+                  ? prev
+                  : [item, ...prev].sort((a, b) => b.createdAt - a.createdAt);
+                writeFavouritersCache(next);
+                return next;
+              });
               Alert.alert("Couldn't remove", e?.message || 'Please try again.');
             }
           },
