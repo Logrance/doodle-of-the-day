@@ -15,6 +15,7 @@ import type { DrawingCanvasRef } from 'drawing-canvas';
 import { colors } from '../../../theme/colors';
 import { getStreakColor, hasUnlock } from '../../../theme/unlocks';
 import FeatureTip from '../../../components/FeatureTip';
+import CowLoader from '../../../components/CowLoader';
 
 // Android-only imports — not evaluated on iOS
 let Canvas: any, Path: any, Skia: any, Rect: any;
@@ -41,6 +42,7 @@ export default function CanvasScreen() {
   const { phase, countdown } = usePhaseTimer();
   const { presence, refresh: refreshPresence } = usePresence();
   const [isVisible, setIsVisible] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [word, setWord] = useState<string | null>(null);
   const { stats, refresh: refreshStats } = useCachedUserStats();
   const { currentStreak, paletteAvailable, freezesAvailable } = stats;
@@ -136,8 +138,13 @@ export default function CanvasScreen() {
           text: "Submit",
           style: "default",
           onPress: async () => {
-            const base64 = await getBase64Snapshot();
-            addImageToDB(base64);
+            setIsSubmitting(true);
+            try {
+              const base64 = await getBase64Snapshot();
+              await addImageToDB(base64);
+            } finally {
+              setIsSubmitting(false);
+            }
           },
         },
       ]
@@ -349,6 +356,13 @@ export default function CanvasScreen() {
             )}
           </View>
 
+          <Modal visible={isSubmitting} transparent animationType="fade">
+            <View style={styles.submittingOverlay}>
+              <CowLoader size={96} />
+              <Text style={styles.submittingText}>Submitting your drawing…</Text>
+            </View>
+          </Modal>
+
           <Modal visible={isVisible} transparent={true} animationType="fade">
             <View style={styles.modalOverlay}>
               <View style={styles.modalContent}>
@@ -443,6 +457,18 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     backgroundColor: colors.scrim50,
+  },
+  submittingOverlay: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: colors.scrim50,
+    gap: 16,
+  },
+  submittingText: {
+    fontFamily: 'Poppins_700Bold',
+    fontSize: 16,
+    color: colors.white,
   },
   modalContent: {
     width: '80%',

@@ -145,9 +145,9 @@ public final class DrawingCanvasView: ExpoView {
         path.stroke()
       }
     }
-    // Cap pixel width at 1080 so PNG payload is bounded regardless of device density.
+    // Cap pixel width at 1080 so payload is bounded regardless of device density.
     let capped = imageCappedAtPixelWidth(image, maxPixelWidth: 1080)
-    return (capped.pngData() ?? Data()).base64EncodedString()
+    return (capped.jpegData(compressionQuality: 0.85) ?? Data()).base64EncodedString()
   }
 
   private func imageCappedAtPixelWidth(_ image: UIImage, maxPixelWidth: CGFloat) -> UIImage {

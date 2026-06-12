@@ -1099,13 +1099,19 @@ exports.addImageToDB = functions.https.onCall(async (data, context) => {
     // Keeps drawing docs ~80 bytes instead of ~1 MB base64 — huge read-cost
     // and bandwidth savings at scale, plus images become CDN-cacheable.
     const buffer = Buffer.from(imageBase64, "base64");
+    // Sniff format from JPEG/PNG magic bytes so we serve the right
+    // Content-Type. New iOS clients submit JPEG; older clients submit PNG.
+    const isJpeg = buffer.length > 2 &&
+        buffer[0] === 0xFF && buffer[1] === 0xD8;
+    const ext = isJpeg ? "jpg" : "png";
+    const contentType = isJpeg ? "image/jpeg" : "image/png";
     const drawingRef = db.collection("drawings").doc();
     const bucket = admin.storage().bucket();
-    const filePath = `drawings/${userId}/${drawingRef.id}.png`;
+    const filePath = `drawings/${userId}/${drawingRef.id}.${ext}`;
     const token = crypto.randomBytes(16).toString("hex");
     await bucket.file(filePath).save(buffer, {
       metadata: {
-        contentType: "image/png",
+        contentType,
         metadata: {firebaseStorageDownloadTokens: token},
       },
     });
