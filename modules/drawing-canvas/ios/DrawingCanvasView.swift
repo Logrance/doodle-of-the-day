@@ -129,11 +129,8 @@ public final class DrawingCanvasView: ExpoView {
   }
 
   func makeImageSnapshot() -> String {
-    // Pin to @2x regardless of native device scale. At @3x (iPhone 13+ Pro)
-    // the default renderer produced ~2 MP PNGs that exceeded the server
-    // payload cap; @2x is plenty crisp when redisplayed at canvas size.
     let format = UIGraphicsImageRendererFormat.default()
-    format.scale = 2.0
+    format.scale = UIScreen.main.scale
     format.opaque = true
     let renderer = UIGraphicsImageRenderer(bounds: bounds, format: format)
     let image = renderer.image { ctx in
@@ -148,7 +145,26 @@ public final class DrawingCanvasView: ExpoView {
         path.stroke()
       }
     }
-    return (image.pngData() ?? Data()).base64EncodedString()
+    // Cap pixel width at 1080 so PNG payload is bounded regardless of device density.
+    let capped = imageCappedAtPixelWidth(image, maxPixelWidth: 1080)
+    return (capped.pngData() ?? Data()).base64EncodedString()
+  }
+
+  private func imageCappedAtPixelWidth(_ image: UIImage, maxPixelWidth: CGFloat) -> UIImage {
+    let currentPixelWidth = image.size.width * image.scale
+    guard currentPixelWidth > maxPixelWidth, currentPixelWidth > 0 else { return image }
+    let ratio = maxPixelWidth / currentPixelWidth
+    let targetPixelSize = CGSize(
+      width: maxPixelWidth,
+      height: image.size.height * image.scale * ratio
+    )
+    let format = UIGraphicsImageRendererFormat.default()
+    format.scale = 1.0
+    format.opaque = true
+    let renderer = UIGraphicsImageRenderer(size: targetPixelSize, format: format)
+    return renderer.image { _ in
+      image.draw(in: CGRect(origin: .zero, size: targetPixelSize))
+    }
   }
 
   private func makeIrregularSpec(at point: CGPoint, majorRadius: CGFloat) -> UIBezierPath {

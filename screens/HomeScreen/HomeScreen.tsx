@@ -1,6 +1,7 @@
 import React, { useEffect } from 'react';
 import { usePushToken } from '../../hooks/usePushToken';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import CanvasScreen from './(tabs)/CanvasScreen';
 import VoteScreen from './(tabs)/VoteScreen';
 import ProfileStack from '../ProfileStack';
@@ -13,6 +14,7 @@ const Tab = createBottomTabNavigator();
 
 export default function HomeScreen() {
   usePushToken();
+  const insets = useSafeAreaInsets();
 
   return (
     <Tab.Navigator
@@ -21,8 +23,8 @@ export default function HomeScreen() {
           backgroundColor: colors.surface,
           borderTopColor: colors.border,
           borderTopWidth: 1,
-          height: 60,
-          paddingBottom: 8,
+          height: 60 + insets.bottom,
+          paddingBottom: 8 + insets.bottom,
           paddingTop: 4,
           shadowColor: colors.shadow,
           shadowOffset: { width: 0, height: -2 },

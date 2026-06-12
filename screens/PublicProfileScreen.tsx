@@ -190,14 +190,14 @@ const PublicProfileScreen: React.FC = () => {
           text: 'Remove',
           style: 'destructive',
           onPress: async () => {
-            const current = (profile.gallery || []).map((g) => g.id);
-            const next = current.filter((id) => id !== drawingId);
+            const prevGallery = profile.gallery || [];
+            const next = prevGallery.filter((g) => g.id !== drawingId);
+            setProfile((p) => (p ? { ...p, gallery: next } : p));
             try {
               const setGalleryDrawings = getCallableFunction('setGalleryDrawings');
-              await setGalleryDrawings({ drawingIds: next });
-              const fresh = await fetchProfile();
-              setProfile(fresh);
+              await setGalleryDrawings({ drawingIds: next.map((g) => g.id) });
             } catch (e: any) {
+              setProfile((p) => (p ? { ...p, gallery: prevGallery } : p));
               Alert.alert("Couldn't remove", e?.message || 'Please try again.');
             }
           },
@@ -207,7 +207,7 @@ const PublicProfileScreen: React.FC = () => {
   };
 
   const handleRemoveFavoriteSelf = (favId: string, favUsername: string | null) => {
-    if (!isSelf) return;
+    if (!isSelf || !profile) return;
     Alert.alert(
       `Remove ${favUsername || 'this user'}?`,
       "They'll no longer appear on your favourites.",
@@ -217,12 +217,14 @@ const PublicProfileScreen: React.FC = () => {
           text: 'Remove',
           style: 'destructive',
           onPress: async () => {
+            const prevFavorites = profile.favorites || [];
+            const next = prevFavorites.filter((f) => f.id !== favId);
+            setProfile((p) => (p ? { ...p, favorites: next } : p));
             try {
               const removeFavorite = getCallableFunction('removeFavorite');
               await removeFavorite({ userId: favId });
-              const fresh = await fetchProfile();
-              setProfile(fresh);
             } catch (e: any) {
+              setProfile((p) => (p ? { ...p, favorites: prevFavorites } : p));
               Alert.alert("Couldn't remove", e?.message || 'Please try again.');
             }
           },

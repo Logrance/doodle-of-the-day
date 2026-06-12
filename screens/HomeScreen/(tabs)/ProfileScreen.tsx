@@ -54,8 +54,8 @@ const ProfileScreen: React.FC = () => {
     try {
       const setProfileLink = getCallableFunction('setProfileLink');
       await setProfileLink({ url });
-      await refresh();
       setLinkModalVisible(false);
+      refresh().catch(() => {});
     } catch (e: any) {
       Alert.alert('Link not saved', e?.message || 'Please try again.');
     } finally {
