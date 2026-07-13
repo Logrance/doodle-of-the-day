@@ -57,19 +57,34 @@ const isPublicProfile = (v: unknown): v is PublicProfile =>
   typeof (v as PublicProfile).available === 'boolean';
 
 type PublicProfileRoute = RouteProp<
-  { PublicProfileScreen: { userId: string } },
+  { PublicProfileScreen: { userId: string; origin?: 'Vote' } },
   'PublicProfileScreen'
 >;
 
 const PublicProfileScreen: React.FC = () => {
   const route = useRoute<PublicProfileRoute>();
   const navigation = useNavigation<any>();
-  const { userId } = route.params;
+  const { userId, origin } = route.params;
   const isSelf = auth.currentUser?.uid === userId;
+
+  // When opened via cross-tab nested navigate (e.g. from the Vote tab's
+  // results screen), plain goBack pops this screen off the Profile stack and
+  // leaves the user on ProfileScreen instead of the tab they came from.
+  // Switch the parent tab navigator back to `origin` before completing the
+  // pop so back returns to where they were.
+  useEffect(() => {
+    if (!origin) return;
+    const unsub = navigation.addListener('beforeRemove', (e: any) => {
+      if (e.data.action.type !== 'GO_BACK' && e.data.action.type !== 'POP') return;
+      navigation.getParent()?.navigate(origin);
+    });
+    return unsub;
+  }, [navigation, origin]);
 
   const [loading, setLoading] = useState(true);
   const [profile, setProfile] = useState<PublicProfile | null>(null);
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
+  const [enlargedBox, setEnlargedBox] = useState<{ w: number; h: number } | null>(null);
   const [favBusy, setFavBusy] = useState(false);
 
   const screenWidth = Dimensions.get('window').width;
@@ -133,6 +148,36 @@ const PublicProfileScreen: React.FC = () => {
   useEffect(() => {
     if (profile?.username) navigation.setOptions({ title: profile.username });
   }, [profile?.username, navigation]);
+
+  // Size the enlarged-image card to the drawing's actual aspect ratio so
+  // landscape doodles aren't squished into a square card with letterbox bars
+  // that look like the picture got cut off.
+  useEffect(() => {
+    if (!selectedImage) {
+      setEnlargedBox(null);
+      return;
+    }
+    Image.getSize(
+      selectedImage,
+      (w, h) => {
+        const win = Dimensions.get('window');
+        const maxW = Math.min(win.width * 0.92, 700);
+        const maxH = Math.min(win.height * 0.82, 900);
+        const aspect = w / h;
+        let displayW = maxW;
+        let displayH = displayW / aspect;
+        if (displayH > maxH) {
+          displayH = maxH;
+          displayW = displayH * aspect;
+        }
+        setEnlargedBox({ w: displayW, h: displayH });
+      },
+      () => {
+        const side = Math.min(Dimensions.get('window').width * 0.92, 600);
+        setEnlargedBox({ w: side, h: side });
+      }
+    );
+  }, [selectedImage]);
 
   const openLink = async (url: string) => {
     try {
@@ -481,8 +526,12 @@ const PublicProfileScreen: React.FC = () => {
       <Modal visible={!!selectedImage} transparent animationType="fade" onRequestClose={() => setSelectedImage(null)}>
         <TouchableWithoutFeedback onPress={() => setSelectedImage(null)}>
           <View style={styles.modalBackground}>
-            {selectedImage && (
-              <Image source={{ uri: selectedImage }} style={styles.enlargedImage} resizeMode="contain" />
+            {selectedImage && enlargedBox && (
+              <Image
+                source={{ uri: selectedImage }}
+                style={[styles.enlargedImage, { width: enlargedBox.w, height: enlargedBox.h }]}
+                resizeMode="contain"
+              />
             )}
           </View>
         </TouchableWithoutFeedback>
@@ -656,8 +705,6 @@ const styles = StyleSheet.create({
     flex: 1, backgroundColor: colors.scrim85, justifyContent: 'center', alignItems: 'center',
   },
   enlargedImage: {
-    width: Math.min(Dimensions.get('window').width * 0.92, 600),
-    height: Math.min(Dimensions.get('window').width * 0.92, 600),
     backgroundColor: colors.surface, borderRadius: 12,
   },
 });

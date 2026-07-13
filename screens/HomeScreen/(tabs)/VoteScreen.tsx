@@ -78,7 +78,11 @@ export default function VoteScreen() {
   const openProfile = (userId: string) =>
     navigation.navigate('Profile', {
       screen: 'PublicProfileScreen',
-      params: { userId },
+      // `origin` tells PublicProfileScreen where the tap came from so its
+      // back button returns to this tab rather than dumping the user on the
+      // Profile stack's root (which is what a plain goBack does after a
+      // cross-tab nested navigate).
+      params: { userId, origin: 'Vote' },
     });
 
   const { phase, countdown, ukDate } = usePhaseTimer();
