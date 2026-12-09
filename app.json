@@ -2,7 +2,7 @@
   "expo": {
     "name": "Doodle of the Day",
     "slug": "Doodle-of-the-Day",
-    "version": "1.0.30",
+    "version": "1.0.31",
     "scheme": "doodleoftheday",
     "orientation": "default",
     "icon": "./assets/icon-mark.png",
