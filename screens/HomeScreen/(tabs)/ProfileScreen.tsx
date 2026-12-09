@@ -71,11 +71,6 @@ const ProfileScreen: React.FC = () => {
   const handleEditAvatar = async () => {
     try {
       const ImagePicker = require('expo-image-picker');
-      const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
-      if (!perm.granted) {
-        Alert.alert('Permission required', 'Please allow photo library access to set an avatar.');
-        return;
-      }
       const result = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ImagePicker.MediaTypeOptions.Images,
         allowsEditing: true,
