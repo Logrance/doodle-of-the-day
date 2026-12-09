@@ -6,6 +6,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
 import * as Notifications from 'expo-notifications';
+import * as ScreenOrientation from 'expo-screen-orientation';
 import { onAuthStateChanged, User } from 'firebase/auth';
 import { auth } from './firebaseConfig';
 import WelcomeScreen from './screens/WelcomeScreen';
@@ -86,6 +87,10 @@ export default function App() {
   const [user, setUser] = useState<User | null>(auth.currentUser);
   const [verified, setVerified] = useState<boolean>(auth.currentUser?.emailVerified ?? false);
   const [authReady, setAuthReady] = useState(false);
+
+  useEffect(() => {
+    ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP).catch(() => {});
+  }, []);
 
   useEffect(() => {
     return onAuthStateChanged(auth, async (u) => {

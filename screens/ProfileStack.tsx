@@ -1,5 +1,5 @@
 import React from "react";
-import { View, Text, TouchableOpacity, StyleSheet } from "react-native";
+import { View, Text, TouchableOpacity, StyleSheet, Platform } from "react-native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
@@ -67,6 +67,11 @@ const styles = StyleSheet.create({
 
 const screenOptions = {
     header: (props: any) => <CustomHeader {...props} />,
+    // Android's slide transition is expensive when source/destination screens
+    // have heavy rendered content (gallery thumbnails, favourite avatars).
+    // Fade is cheaper to composite, so navigation feels smoother on Android.
+    // iOS keeps the default UIKit-style slide.
+    animation: (Platform.OS === 'android' ? 'fade' : 'default') as 'fade' | 'default',
 };
 
 export default function ProfileStack() {

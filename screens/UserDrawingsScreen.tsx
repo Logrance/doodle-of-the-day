@@ -46,6 +46,7 @@ const UserDrawingsScreen = () => {
      //Modal logic
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
   const [modalVisible, setModalVisible] = useState(false);
+  const [enlargedBox, setEnlargedBox] = useState<{ w: number; h: number } | null>(null);
   const [loading, setLoading] = useState(true);
   const [lastVisible, setLastVisible] = useState(null);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -61,6 +62,36 @@ const UserDrawingsScreen = () => {
     setSelectedImage(null);
     setModalVisible(false);
   };
+
+  // Size the enlarged-image card to the drawing's actual aspect ratio so
+  // landscape doodles aren't squished into a square card with letterbox bars
+  // that look like the picture got cut off.
+  useEffect(() => {
+    if (!selectedImage) {
+      setEnlargedBox(null);
+      return;
+    }
+    Image.getSize(
+      selectedImage,
+      (w, h) => {
+        const win = Dimensions.get('window');
+        const maxW = Math.min(win.width * 0.92, 700);
+        const maxH = Math.min(win.height * 0.82, 900);
+        const aspect = w / h;
+        let displayW = maxW;
+        let displayH = displayW / aspect;
+        if (displayH > maxH) {
+          displayH = maxH;
+          displayW = displayH * aspect;
+        }
+        setEnlargedBox({ w: displayW, h: displayH });
+      },
+      () => {
+        const side = Math.min(Dimensions.get('window').width * 0.92, 600);
+        setEnlargedBox({ w: side, h: side });
+      }
+    );
+  }, [selectedImage]);
 
 
   const fetchData = async () => {
@@ -295,10 +326,10 @@ useEffect(() => {
 
               <TouchableWithoutFeedback onPress={closeModal}>
                   <View style={styles.modalBackground}>
-                    {selectedImage && (
+                    {selectedImage && enlargedBox && (
                       <Image
                         source={{ uri: selectedImage }}
-                        style={styles.enlargedImage}
+                        style={[styles.enlargedImage, { width: enlargedBox.w, height: enlargedBox.h }]}
                         resizeMode="contain"
                       />
                     )}
@@ -382,8 +413,6 @@ const styles = StyleSheet.create({
         alignItems: 'center',
     },
     enlargedImage: {
-        width: Math.min(Dimensions.get('window').width * 0.92, 600),
-        height: Math.min(Dimensions.get('window').width * 0.92, 600),
         backgroundColor: colors.surface,
         borderRadius: 12,
     },

@@ -2,7 +2,7 @@
   "expo": {
     "name": "Doodle of the Day",
     "slug": "Doodle-of-the-Day",
-    "version": "1.0.28",
+    "version": "1.0.30",
     "scheme": "doodleoftheday",
     "orientation": "default",
     "icon": "./assets/icon-mark.png",
@@ -15,6 +15,7 @@
     },
     "ios": {
       "supportsTablet": true,
+      "requireFullScreen": true,
       "bundleIdentifier": "com.doodleOfThe.day",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,

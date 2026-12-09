@@ -1,5 +1,5 @@
 import React, { useCallback, useState } from 'react';
-import { StyleSheet, Text, TouchableOpacity, View, Image, SafeAreaView, ScrollView, Share, Alert, ActivityIndicator, Modal, TouchableWithoutFeedback, TextInput, Linking } from 'react-native';
+import { StyleSheet, Text, TouchableOpacity, View, Image, SafeAreaView, ScrollView, Share, Alert, ActivityIndicator, Modal, TouchableWithoutFeedback, TextInput, Linking, InteractionManager } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Badge from '../../../components/Badge';
 import { hasUnlock, getStreakColor, getNextUnlock, TIERS } from '../../../theme/unlocks';
@@ -37,9 +37,14 @@ const ProfileScreen: React.FC = () => {
   // Refresh stats whenever the Profile screen gains focus — so coming back
   // from the inbox clears the unread badge once the server has committed
   // markFavouritersRead. Without this, the count would only update on the
-  // next inbox tap or an AppState 'active' event.
+  // next inbox tap or an AppState 'active' event. Deferred via
+  // InteractionManager so the callable setup + setState don't spike the JS
+  // thread during the back-slide animation from PublicProfileScreen.
   useFocusEffect(useCallback(() => {
-    refresh();
+    const task = InteractionManager.runAfterInteractions(() => {
+      refresh();
+    });
+    return () => task.cancel();
   }, [refresh]));
 
   const displayLink = (url: string) => url.replace(/^https?:\/\//i, '').replace(/\/$/, '');
@@ -216,7 +221,7 @@ const ProfileScreen: React.FC = () => {
             <TouchableOpacity
               onPress={() => {
                 const uid = auth.currentUser?.uid;
-                if (uid) navigation.navigate('PublicProfileScreen', { userId: uid });
+                if (uid) navigation.push('PublicProfileScreen', { userId: uid });
               }}
               style={styles.buttonSecondary}
             >
