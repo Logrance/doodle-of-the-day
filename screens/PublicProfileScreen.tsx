@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   View, Text, StyleSheet, Image, ScrollView, TouchableOpacity, Alert,
-  Dimensions, Modal, TouchableWithoutFeedback, Linking,
+  Dimensions, Linking,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRoute, useNavigation, RouteProp } from '@react-navigation/native';
@@ -12,6 +12,7 @@ import Badge from '../components/Badge';
 import FeatureTip from '../components/FeatureTip';
 import { auth, getCallableFunction } from '../firebaseConfig';
 import { colors } from '../theme/colors';
+import ZoomableImageModal from '../components/ZoomableImageModal';
 import { hasUnlock, getStreakColor } from '../theme/unlocks';
 import { drawingImageUri } from '../theme/drawingImage';
 
@@ -84,7 +85,6 @@ const PublicProfileScreen: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [profile, setProfile] = useState<PublicProfile | null>(null);
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
-  const [enlargedBox, setEnlargedBox] = useState<{ w: number; h: number } | null>(null);
   const [favBusy, setFavBusy] = useState(false);
 
   const screenWidth = Dimensions.get('window').width;
@@ -149,35 +149,6 @@ const PublicProfileScreen: React.FC = () => {
     if (profile?.username) navigation.setOptions({ title: profile.username });
   }, [profile?.username, navigation]);
 
-  // Size the enlarged-image card to the drawing's actual aspect ratio so
-  // landscape doodles aren't squished into a square card with letterbox bars
-  // that look like the picture got cut off.
-  useEffect(() => {
-    if (!selectedImage) {
-      setEnlargedBox(null);
-      return;
-    }
-    Image.getSize(
-      selectedImage,
-      (w, h) => {
-        const win = Dimensions.get('window');
-        const maxW = Math.min(win.width * 0.92, 700);
-        const maxH = Math.min(win.height * 0.82, 900);
-        const aspect = w / h;
-        let displayW = maxW;
-        let displayH = displayW / aspect;
-        if (displayH > maxH) {
-          displayH = maxH;
-          displayW = displayH * aspect;
-        }
-        setEnlargedBox({ w: displayW, h: displayH });
-      },
-      () => {
-        const side = Math.min(Dimensions.get('window').width * 0.92, 600);
-        setEnlargedBox({ w: side, h: side });
-      }
-    );
-  }, [selectedImage]);
 
   const openLink = async (url: string) => {
     try {
@@ -523,19 +494,7 @@ const PublicProfileScreen: React.FC = () => {
         )}
       </ScrollView>
 
-      <Modal visible={!!selectedImage} transparent animationType="fade" onRequestClose={() => setSelectedImage(null)}>
-        <TouchableWithoutFeedback onPress={() => setSelectedImage(null)}>
-          <View style={styles.modalBackground}>
-            {selectedImage && enlargedBox && (
-              <Image
-                source={{ uri: selectedImage }}
-                style={[styles.enlargedImage, { width: enlargedBox.w, height: enlargedBox.h }]}
-                resizeMode="contain"
-              />
-            )}
-          </View>
-        </TouchableWithoutFeedback>
-      </Modal>
+      <ZoomableImageModal uri={selectedImage} onClose={() => setSelectedImage(null)} />
     </SafeAreaView>
   );
 };
@@ -700,11 +659,5 @@ const styles = StyleSheet.create({
   emptySubtitle: {
     fontFamily: 'Poppins_400Regular', fontSize: 14, color: colors.textMuted,
     textAlign: 'center', lineHeight: 22,
-  },
-  modalBackground: {
-    flex: 1, backgroundColor: colors.scrim85, justifyContent: 'center', alignItems: 'center',
-  },
-  enlargedImage: {
-    backgroundColor: colors.surface, borderRadius: 12,
   },
 });

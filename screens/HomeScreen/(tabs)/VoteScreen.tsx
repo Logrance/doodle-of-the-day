@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { usePhaseTimer } from '../../../hooks/usePhaseTimer';
 import { usePresence } from '../../../hooks/usePresence';
-import { View, StyleSheet, Image, FlatList, Text, Modal, Alert, TouchableWithoutFeedback, Dimensions, ScrollView } from 'react-native';
+import { View, StyleSheet, Image, FlatList, Text, Modal, Alert, Dimensions, ScrollView } from 'react-native';
 import CowLoader from '../../../components/CowLoader';
 import { auth, db, getCallableFunction } from '../../../firebaseConfig';
 import { onAuthStateChanged, User } from 'firebase/auth';
@@ -14,6 +14,7 @@ import { useIsFocused, useNavigation } from '@react-navigation/native';
 import { drawingImageUri, shareDrawing } from '../../../theme/drawingImage';
 import ConfettiCannon from 'react-native-confetti-cannon';
 import { colors } from '../../../theme/colors';
+import ZoomableImageModal from '../../../components/ZoomableImageModal';
 import FeatureTip from '../../../components/FeatureTip';
 
 type Drawing = {
@@ -540,24 +541,7 @@ useEffect(() => {
     ) : null;
   })()}
 
-      <Modal
-        visible={modalVisible}
-        transparent={true}
-        animationType="fade"
-        onRequestClose={closeModal}
-      >
-        <TouchableWithoutFeedback onPress={closeModal}>
-          <View style={styles.modalBackground}>
-            {selectedImage && (
-              <Image
-                source={{ uri: selectedImage }}
-                style={styles.enlargedImage}
-                resizeMode="contain"
-              />
-            )}
-          </View>
-        </TouchableWithoutFeedback>
-      </Modal>
+      <ZoomableImageModal uri={modalVisible ? selectedImage : null} onClose={closeModal} />
     </SafeAreaView>
     </GestureHandlerRootView>
   );
@@ -822,17 +806,5 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
     textAlign: 'center',
     lineHeight: 22,
-  },
-  modalBackground: {
-    flex: 1,
-    backgroundColor: colors.scrim85,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  enlargedImage: {
-    width: Math.min(Dimensions.get('window').width * 0.92, 600),
-    height: Math.min(Dimensions.get('window').width * 0.92, 600),
-    backgroundColor: colors.surface,
-    borderRadius: 12,
   },
 });

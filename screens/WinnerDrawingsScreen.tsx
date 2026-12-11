@@ -1,6 +1,6 @@
 import { collection, query, where, getDocs, orderBy, limit, startAfter } from "firebase/firestore";
 import { useEffect, useState } from "react";
-import { View, Text, FlatList, Image, StyleSheet, Modal, TouchableWithoutFeedback, TouchableOpacity as RNTouchableOpacity, Dimensions } from "react-native";
+import { View, Text, FlatList, Image, StyleSheet, Modal, TouchableOpacity as RNTouchableOpacity, Dimensions } from "react-native";
 import CowLoader from '../components/CowLoader';
 import { db, auth } from "../firebaseConfig";
 import { useCachedUserStats } from '../hooks/useCachedUserStats';
@@ -10,6 +10,7 @@ import moment from 'moment';
 import { Timestamp } from "firebase/firestore";
 import Entypo from '@expo/vector-icons/Entypo';
 import { colors } from '../theme/colors';
+import ZoomableImageModal from '../components/ZoomableImageModal';
 import { hasUnlock } from '../theme/unlocks';
 import { drawingImageUri, shareDrawing } from '../theme/drawingImage';
 
@@ -215,25 +216,7 @@ const handleShare = (item: Winner) => shareDrawing(item);
         </Modal>
         
 
-            <Modal
-            visible={modalVisible}
-            transparent={true}
-            animationType="fade"
-            onRequestClose={closeModal} 
-            >
-
-            <TouchableWithoutFeedback onPress={closeModal}>
-                              <View style={styles.modalBackground}>
-                                {selectedImage && (
-                                  <Image
-                                    source={{ uri: selectedImage }}
-                                    style={styles.enlargedImage}
-                                    resizeMode="contain"
-                                  />
-                                )}
-                              </View>
-                            </TouchableWithoutFeedback>
-                          </Modal>
+            <ZoomableImageModal uri={modalVisible ? selectedImage : null} onClose={closeModal} />
             </View>
             </GestureHandlerRootView>
     );
@@ -294,18 +277,6 @@ const styles = StyleSheet.create({
         color: colors.textMuted,
         textAlign: 'center',
         lineHeight: 22,
-    },
-    modalBackground: {
-        flex: 1,
-        backgroundColor: colors.scrim85,
-        justifyContent: 'center',
-        alignItems: 'center',
-    },
-    enlargedImage: {
-        width: Math.min(Dimensions.get('window').width * 0.92, 600),
-        height: Math.min(Dimensions.get('window').width * 0.92, 600),
-        backgroundColor: colors.surface,
-        borderRadius: 12,
     },
     winnerText: {
         fontFamily: 'Poppins_700Bold',

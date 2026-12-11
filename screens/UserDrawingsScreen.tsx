@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { View, Text, FlatList, Image, StyleSheet, Modal, TouchableWithoutFeedback, Dimensions, Alert } from "react-native";
+import { View, Text, FlatList, Image, StyleSheet, Modal, Dimensions, Alert } from "react-native";
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import CowLoader from '../components/CowLoader';
 import { auth, db, getCallableFunction } from "../firebaseConfig";
@@ -9,6 +9,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { collection, query, where, getDocs, orderBy, limit, startAfter, doc, getDoc } from "firebase/firestore";
 import { Timestamp } from "firebase/firestore";
 import { colors } from '../theme/colors';
+import ZoomableImageModal from '../components/ZoomableImageModal';
 import { drawingImageUri, shareDrawing } from '../theme/drawingImage';
 import FeatureTip from '../components/FeatureTip';
 
@@ -46,7 +47,6 @@ const UserDrawingsScreen = () => {
      //Modal logic
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
   const [modalVisible, setModalVisible] = useState(false);
-  const [enlargedBox, setEnlargedBox] = useState<{ w: number; h: number } | null>(null);
   const [loading, setLoading] = useState(true);
   const [lastVisible, setLastVisible] = useState(null);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -63,35 +63,6 @@ const UserDrawingsScreen = () => {
     setModalVisible(false);
   };
 
-  // Size the enlarged-image card to the drawing's actual aspect ratio so
-  // landscape doodles aren't squished into a square card with letterbox bars
-  // that look like the picture got cut off.
-  useEffect(() => {
-    if (!selectedImage) {
-      setEnlargedBox(null);
-      return;
-    }
-    Image.getSize(
-      selectedImage,
-      (w, h) => {
-        const win = Dimensions.get('window');
-        const maxW = Math.min(win.width * 0.92, 700);
-        const maxH = Math.min(win.height * 0.82, 900);
-        const aspect = w / h;
-        let displayW = maxW;
-        let displayH = displayW / aspect;
-        if (displayH > maxH) {
-          displayH = maxH;
-          displayW = displayH * aspect;
-        }
-        setEnlargedBox({ w: displayW, h: displayH });
-      },
-      () => {
-        const side = Math.min(Dimensions.get('window').width * 0.92, 600);
-        setEnlargedBox({ w: side, h: side });
-      }
-    );
-  }, [selectedImage]);
 
 
   const fetchData = async () => {
@@ -317,25 +288,7 @@ useEffect(() => {
             )}
         
 
-            <Modal
-            visible={modalVisible}
-            transparent={true}
-            animationType="fade"
-            onRequestClose={closeModal} 
-            >
-
-              <TouchableWithoutFeedback onPress={closeModal}>
-                  <View style={styles.modalBackground}>
-                    {selectedImage && enlargedBox && (
-                      <Image
-                        source={{ uri: selectedImage }}
-                        style={[styles.enlargedImage, { width: enlargedBox.w, height: enlargedBox.h }]}
-                        resizeMode="contain"
-                      />
-                    )}
-                  </View>
-                </TouchableWithoutFeedback>
-              </Modal>
+            <ZoomableImageModal uri={modalVisible ? selectedImage : null} onClose={closeModal} />
             </View>
             </GestureHandlerRootView>
     );
@@ -405,16 +358,6 @@ const styles = StyleSheet.create({
         color: colors.textMuted,
         textAlign: 'center',
         lineHeight: 22,
-    },
-    modalBackground: {
-        flex: 1,
-        backgroundColor: colors.scrim85,
-        justifyContent: 'center',
-        alignItems: 'center',
-    },
-    enlargedImage: {
-        backgroundColor: colors.surface,
-        borderRadius: 12,
     },
 });
 
