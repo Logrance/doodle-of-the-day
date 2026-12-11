@@ -249,3 +249,29 @@ index a876bbc..344f843 100644
 -    WindowInsetsControllerCompat(window, window.decorView).isAppearanceLightStatusBars = !isNight
 -  }
  }
+diff --git a/node_modules/expo-image-picker/android/src/main/res/values-night/colors.xml b/node_modules/expo-image-picker/android/src/main/res/values-night/colors.xml
+index 1d9e07f..36633a7 100644
+--- a/node_modules/expo-image-picker/android/src/main/res/values-night/colors.xml
++++ b/node_modules/expo-image-picker/android/src/main/res/values-night/colors.xml
+@@ -2,7 +2,7 @@
+ <resources>
+     <!-- Custom colors for image picker cropping interface -->
+     <!-- Dark mode defaults -->
+-    <color name="expoCropToolbarColor">#00000000</color> <!-- Transparent -->
++    <color name="expoCropToolbarColor">#000000</color> <!-- Opaque black (patched) -->
+     <color name="expoCropToolbarIconColor">#ffffff</color> <!-- White icons -->
+     <color name="expoCropToolbarActionTextColor">#ffffff</color> <!-- White text -->
+     <color name="expoCropBackButtonIconColor">#ffffff</color> <!-- White back button -->
+diff --git a/node_modules/expo-image-picker/android/src/main/res/values/colors.xml b/node_modules/expo-image-picker/android/src/main/res/values/colors.xml
+index f10bea3..6fcae74 100644
+--- a/node_modules/expo-image-picker/android/src/main/res/values/colors.xml
++++ b/node_modules/expo-image-picker/android/src/main/res/values/colors.xml
+@@ -2,7 +2,7 @@
+ <resources>
+     <!-- Custom colors for image picker cropping interface -->
+     <!-- Light mode defaults -->
+-    <color name="expoCropToolbarColor">#00000000</color> <!-- Transparent -->
++    <color name="expoCropToolbarColor">#ffffff</color> <!-- Opaque white (patched: transparent showed a dark band behind black icons) -->
+     <color name="expoCropToolbarIconColor">#000000</color> <!-- Black icons -->
+     <color name="expoCropToolbarActionTextColor">#000000</color> <!-- Black text -->
+     <color name="expoCropBackButtonIconColor">#000000</color> <!-- Black back button -->
