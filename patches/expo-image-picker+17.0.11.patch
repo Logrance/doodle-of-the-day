@@ -10,6 +10,19 @@ index 0199f6e..9dc8237 100644
    implementation "androidx.exifinterface:exifinterface:1.3.7"
    implementation "com.vanniktech:android-image-cropper:4.6.0"
    implementation "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.6.3"
+diff --git a/node_modules/expo-image-picker/android/src/main/AndroidManifest.xml b/node_modules/expo-image-picker/android/src/main/AndroidManifest.xml
+index c80d9d6..41f8d19 100644
+--- a/node_modules/expo-image-picker/android/src/main/AndroidManifest.xml
++++ b/node_modules/expo-image-picker/android/src/main/AndroidManifest.xml
+@@ -23,7 +23,7 @@
+ 
+     <activity
+       android:name="expo.modules.imagepicker.ExpoCropImageActivity"
+-      android:theme="@style/Base.Theme.AppCompat"
++      android:theme="@style/Theme.AppCompat.DayNight"
+       android:exported="false"
+       tools:replace="android:exported" />
+     <!-- https://developer.android.com/guide/topics/manifest/provider-element.html -->
 diff --git a/node_modules/expo-image-picker/android/src/main/java/expo/modules/imagepicker/ExpoCropImageActivity.kt b/node_modules/expo-image-picker/android/src/main/java/expo/modules/imagepicker/ExpoCropImageActivity.kt
 index 59ca718..2d65946 100644
 --- a/node_modules/expo-image-picker/android/src/main/java/expo/modules/imagepicker/ExpoCropImageActivity.kt
