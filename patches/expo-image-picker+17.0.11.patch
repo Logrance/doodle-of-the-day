@@ -11,7 +11,7 @@ index 0199f6e..9dc8237 100644
    implementation "com.vanniktech:android-image-cropper:4.6.0"
    implementation "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.6.3"
 diff --git a/node_modules/expo-image-picker/android/src/main/AndroidManifest.xml b/node_modules/expo-image-picker/android/src/main/AndroidManifest.xml
-index c80d9d6..41f8d19 100644
+index c80d9d6..3fdb3cc 100644
 --- a/node_modules/expo-image-picker/android/src/main/AndroidManifest.xml
 +++ b/node_modules/expo-image-picker/android/src/main/AndroidManifest.xml
 @@ -23,7 +23,7 @@
@@ -19,12 +19,12 @@ index c80d9d6..41f8d19 100644
      <activity
        android:name="expo.modules.imagepicker.ExpoCropImageActivity"
 -      android:theme="@style/Base.Theme.AppCompat"
-+      android:theme="@style/Theme.AppCompat.DayNight"
++      android:theme="@style/Theme.AppCompat"
        android:exported="false"
        tools:replace="android:exported" />
      <!-- https://developer.android.com/guide/topics/manifest/provider-element.html -->
 diff --git a/node_modules/expo-image-picker/android/src/main/java/expo/modules/imagepicker/ExpoCropImageActivity.kt b/node_modules/expo-image-picker/android/src/main/java/expo/modules/imagepicker/ExpoCropImageActivity.kt
-index 59ca718..2d65946 100644
+index 59ca718..095b354 100644
 --- a/node_modules/expo-image-picker/android/src/main/java/expo/modules/imagepicker/ExpoCropImageActivity.kt
 +++ b/node_modules/expo-image-picker/android/src/main/java/expo/modules/imagepicker/ExpoCropImageActivity.kt
 @@ -2,8 +2,18 @@ package expo.modules.imagepicker
@@ -54,11 +54,15 @@ index 59ca718..2d65946 100644
  
    // region Lifecycle Methods
    override fun onCreate(savedInstanceState: android.os.Bundle?) {
-@@ -23,12 +34,21 @@ class ExpoCropImageActivity : CropImageActivity() {
+@@ -22,13 +33,24 @@ class ExpoCropImageActivity : CropImageActivity() {
+     // Fetch the private cropImageOptions and apply the palette as early as possible so
      // the toolbar and menu icons are tinted correctly on first render.
      getCropOptions()?.let { opts ->
-       val isNight = (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
+-      val isNight = (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
 -      applyPalette(isNight, opts)
++      // Patched: always use the dark palette. In light mode the toolbar rendered dark grey
++      // regardless, leaving black icons/text barely visible.
++      val isNight = true
 +      applyCustomization(isNight, opts)
        invokeSetCustomizations()
        invalidateOptionsMenu() // Recreate the menu to apply the new icon colors.
@@ -77,7 +81,7 @@ index 59ca718..2d65946 100644
    override fun onCreateOptionsMenu(menu: Menu): Boolean {
      val result = super.onCreateOptionsMenu(menu)
      tintAllMenuItems(menu)
-@@ -40,22 +60,88 @@ class ExpoCropImageActivity : CropImageActivity() {
+@@ -40,22 +62,88 @@ class ExpoCropImageActivity : CropImageActivity() {
      tintAllMenuItems(menu)
      return result
    }
@@ -263,15 +267,23 @@ index 1d9e07f..36633a7 100644
      <color name="expoCropToolbarActionTextColor">#ffffff</color> <!-- White text -->
      <color name="expoCropBackButtonIconColor">#ffffff</color> <!-- White back button -->
 diff --git a/node_modules/expo-image-picker/android/src/main/res/values/colors.xml b/node_modules/expo-image-picker/android/src/main/res/values/colors.xml
-index f10bea3..6fcae74 100644
+index f10bea3..8a54ce5 100644
 --- a/node_modules/expo-image-picker/android/src/main/res/values/colors.xml
 +++ b/node_modules/expo-image-picker/android/src/main/res/values/colors.xml
-@@ -2,7 +2,7 @@
+@@ -1,10 +1,10 @@
+ <?xml version="1.0" encoding="utf-8"?>
  <resources>
      <!-- Custom colors for image picker cropping interface -->
-     <!-- Light mode defaults -->
+-    <!-- Light mode defaults -->
 -    <color name="expoCropToolbarColor">#00000000</color> <!-- Transparent -->
-+    <color name="expoCropToolbarColor">#ffffff</color> <!-- Opaque white (patched: transparent showed a dark band behind black icons) -->
-     <color name="expoCropToolbarIconColor">#000000</color> <!-- Black icons -->
-     <color name="expoCropToolbarActionTextColor">#000000</color> <!-- Black text -->
-     <color name="expoCropBackButtonIconColor">#000000</color> <!-- Black back button -->
+-    <color name="expoCropToolbarIconColor">#000000</color> <!-- Black icons -->
+-    <color name="expoCropToolbarActionTextColor">#000000</color> <!-- Black text -->
+-    <color name="expoCropBackButtonIconColor">#000000</color> <!-- Black back button -->
+-    <color name="expoCropBackgroundColor">#ffffff</color> <!-- White background -->
++    <!-- Patched: crop screen is always dark, so light mode uses the dark palette too -->
++    <color name="expoCropToolbarColor">#000000</color> <!-- Opaque black -->
++    <color name="expoCropToolbarIconColor">#ffffff</color> <!-- White icons -->
++    <color name="expoCropToolbarActionTextColor">#ffffff</color> <!-- White text -->
++    <color name="expoCropBackButtonIconColor">#ffffff</color> <!-- White back button -->
++    <color name="expoCropBackgroundColor">#000000</color> <!-- Black background -->
+ </resources>
